@@ -4,7 +4,7 @@ A high-level picture of how Trump of the Day works. For the details (caching rul
 
 The whole system does two jobs:
 
-1. **Once a day**, a robot collects the day's news, ranks it, and asks a free AI model to write a short summary.
+1. **Twice a day**, a robot collects the day's news, ranks it, and asks a free AI model to write a short summary.
 2. **All day**, visitors open the site and read whatever the robot saved.
 
 ---
@@ -54,26 +54,26 @@ flowchart LR
 | **API (Cloud Run)** | A small server that answers "what's the news for this day?" and shuts itself off when nobody is asking. Open pages also keep a WebSocket to it for live updates. |
 | **Upstash Redis** | Shared memory for the API: cached answers, rate-limit counters, and the channel the pipeline uses to say "a new day is ready". |
 | **Neon Postgres** | The database: every article, each day's summary, and the vectors that power search. |
-| **News pipeline** | Runs once a day on GitHub's computers: scrapes, ranks, summarizes and saves. |
+| **News pipeline** | Runs twice a day on GitHub's computers: collects, ranks, summarizes and saves. |
 | **OpenRouter Free Router** | Picks a free AI model to write the day's summary, with each sentence citing its stories. The site shows which model wrote it. |
 | **Voyage AI** | Turns each headline into numbers that capture its meaning, so search can match on meaning rather than exact words. |
 
 ---
 
-## 2. What happens every day at 14:00 UTC
+## 2. What happens every day at 17:07 and 00:37 UTC
 
 ```mermaid
 flowchart TD
     start(["⏰ GitHub Actions starts the robot"])
-    fetch["📰 Collect today's and yesterday's<br/>Trump headlines"]
+    fetch["📰 Collect today's and yesterday's<br/>Trump headlines (GDELT files not read yet, Google News)"]
     clean["🧹 Remove duplicates and<br/>non-English headlines"]
     rank["⭐ Give each story a relevance score"]
-    save["💾 Save new stories to the database"]
+    save["💾 Save each day's top 50, with GDELT's people,<br/>places, themes, tone, events and daily totals"]
     embed["🧭 Turn stories into search vectors<br/>(Voyage AI)"]
     summarize["🤖 Send the top 40 headlines to<br/>OpenRouter's Free Router"]
     pick["🎲 The router picks an available free model,<br/>which writes the summary, citing stories per sentence<br/>(up to 3 tries if a model runs out of tokens)"]
     store["📝 Save the summary, its citations and<br/>the name of the model that wrote it"]
-    done(["✅ Done until tomorrow"])
+    done(["✅ Done until the next run"])
 
     start --> fetch --> clean --> rank --> save --> embed --> summarize --> pick --> store --> done
 ```

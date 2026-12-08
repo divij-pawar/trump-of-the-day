@@ -43,9 +43,9 @@ It started as a React page that queried a database directly from the browser. It
 ```mermaid
 flowchart LR
   subgraph GH["GitHub Actions"]
-    cron["Daily pipeline<br/>14:00 UTC"]
+    cron["Pipeline<br/>17:07 and 00:37 UTC"]
   end
-  cron -->|scrape, dedupe, score| news["GDELT +<br/>Google News"]
+  cron -->|collect, dedupe, score| news["GDELT raw files +<br/>Google News"]
   cron -->|write the brief| llm["OpenRouter<br/>free models"]
   cron -->|embed stories| voyage["Voyage AI"]
   cron -->|stories, brief, vectors| neon[("Neon Postgres<br/>+ pgvector")]
@@ -59,7 +59,7 @@ flowchart LR
 
 **The browser never talks to a database.** Everything goes through the API, which connects with a read-only Postgres role, caches answers in Redis, rate-limits by client IP, and pushes live updates over a WebSocket. An early version of this project put a read-only database URL in the JavaScript bundle, where anyone could copy it; the API exists to close that hole (see the [changelog](CHANGELOG.md)).
 
-**The daily cycle.** At 14:00 UTC the pipeline scrapes yesterday and today from two sources, drops duplicates, scores each story, embeds the new ones, asks a free model for a cited brief of the top 40 stories, and saves it all to Neon. It then deletes that day's cached API response and publishes the date on a Redis channel. Every running API instance receives the message and pushes it to its connected browsers.
+**The daily cycle.** At 17:07 and 00:37 UTC the pipeline collects yesterday and today from two sources: GDELT's raw 15-minute files (each run reads only the files it hasn't read yet) and Google News. It drops duplicates, scores each story, keeps each day's top 50 with GDELT's tags for people, places, themes, tone and events, plus the day's coverage totals, embeds the new ones, asks a free model for a cited brief of the top 40 stories, and saves it all to Neon. It then deletes that day's cached API response and publishes the date on a Redis channel. Every running API instance receives the message and pushes it to its connected browsers.
 
 ```mermaid
 sequenceDiagram
